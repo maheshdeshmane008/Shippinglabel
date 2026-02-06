@@ -1,0 +1,248 @@
+{% extends 'include/base.html' %}
+{% load static %}
+{% block title %}Barcode App{% endblock %}
+{% block content %}
+
+<link rel="stylesheet" type="text/css" href="https://cdn.datatables.net/2.0.8/css/dataTables.dataTables.css" />
+
+<div class="page-body">
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-sm-12">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="form theme-form">
+                            <form id="exceptionForm">
+                                {% csrf_token %}
+                                <div class="row">
+                                    <div class="col-sm-4">
+                                        <div class="mb-3">
+                                            <label><i class="fa fa-chevron-right" aria-hidden="true"></i>From Date <span class="imp">*</span></label>
+                                            <input type="date" name="from_date" required class="form-control" />
+                                        </div>
+                                    </div>
+                                    <div class="col-sm-4">
+                                        <div class="mb-3">
+                                            <label><i class="fa fa-chevron-right" aria-hidden="true"></i>To Date<span class="imp">*</span></label>
+                                            <input type="date" name="to_date" required class="form-control" />
+                                        </div>
+                                    </div>
+                                    {% if permissions.can_insert %}                                
+                                    <div class="col-sm-3 mt-4"> 
+                                        <div class="text-end">
+                                            <button type="submit" class="btn btn-success me-3">Search Exceptions</button>
+                                            <button type="button" class="btn btn-danger">Cancel</button>
+                                        </div>
+                                    </div>                               
+                                {% endif %}
+                                </div>
+                               
+                            </form>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive custom-scrollbar">
+                            <table class="display" id="basic-1">
+                                <thead>
+                                    <tr>
+                                        <th>Filename</th>
+                                        <th>Duplicate Barcode</th>
+                                        <th>Upload Date</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="results"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="clearExceptionModal" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Clear Exception</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <form id="clearBarcodeForm">
+                <div class="modal-body">
+                    <input type="hidden" id="modal_exception_id">
+                    
+                    <div class="form-group">
+                        <label for="barcode_value">Enter Barcode Value:</label>
+                        <input type="text" class="form-control" id="modal_barcode_value" required placeholder="e.g. USA123456">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Submit</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<script src="https://cdn.datatables.net/2.0.8/js/dataTables.js"></script>
+<script>
+    let dataTable;
+
+    $(document).ready(function() {
+        // Initialize DataTables once when the page loads
+        // We initialize it with an empty dataset initially
+        dataTable = $('#basic-1').DataTable({
+            data: [],
+            columns: [
+                { title: "Filename" },
+                { title: "Duplicate Barcode" },
+                { title: "Upload Date" },
+                { title: "Action" }
+            ],
+            searching: true // Keep the search functionality enabled
+        });
+
+        $("#exceptionForm").on("submit", function(event) {
+            event.preventDefault();
+
+            const fromDate = $('[name="from_date"]').val();
+            const toDate = $('[name="to_date"]').val();
+            
+            // Clear the table and show a "Searching..." message
+            dataTable.clear().draw();
+            $("#results").html('<tr><td colspan="3" class="text-center">Searching...</td></tr>');
+
+            $.ajax({
+                url: '{% url "search_exceptions" %}',
+                type: 'POST',
+                data: JSON.stringify({
+                    'from_date': fromDate,
+                    'to_date': toDate
+                }),
+                contentType: 'application/json',
+                headers: {
+                    'X-CSRFToken': '{{ csrf_token }}'
+                },
+                success: function(data) {
+                    // Clear the loading message
+                    $("#results").empty();
+
+                    if (data.exceptions && data.exceptions.length > 0) {
+        const rowData = data.exceptions.map(exc => {
+            // 1. Create the button logic
+            let actionHtml = '';
+            let fileNameLink = `<a href="#" class="view-pdf-link" 
+                                   data-file="${exc.file_name}" 
+                                   style="color: #007bff; text-decoration: underline; cursor: pointer;">
+                                   ${exc.file_name}
+                                </a>`;
+            if (exc.exception_status === '1') {
+                // Button with data-id attribute and a class for styling
+                actionHtml = `<button class="btn btn-sm btn-warning btn-process" data-id="${exc.id}" data-file="${exc.file_name}">
+                               Clear Exception
+                              </button>`;
+            } 
+
+            // 2. Return the array of columns (now 4 columns)
+            return [
+                fileNameLink,
+                exc.duplicate_barcode,
+                exc.upload_date,
+                actionHtml // This goes into the new 4th column
+            ];
+        });
+        
+        // Add rows and redraw
+        dataTable.clear();
+        dataTable.rows.add(rowData).draw();
+    } else {
+                        // If no results, clear the table and show the "No results" message
+                        $("#results").html('<tr><td colspan="3" class="text-center">No exceptions found for this date range.</td></tr>');
+                    }
+                },
+                error: function(jqXHR, textStatus, errorThrown) {
+                    console.error('Error:', textStatus, errorThrown, jqXHR.responseText);
+                    $("#results").html('<tr><td colspan="3" class="text-center">An unexpected error occurred. Please try again.</td></tr>');
+                }
+            });
+        });
+    });
+
+    // Event delegation to handle clicks on the filename link
+$(document).on('click', '.view-pdf-link', function(e) {
+    e.preventDefault(); // Stop the '#' jump
+
+    const filePath = $(this).data('file');
+
+    if (filePath) {
+        // Construct the URL using your media path
+        // This assumes files are in 'media/pdfs/...'
+        const fileUrl = `/media/${filePath}`;
+        
+        // Open in a new tab
+        const newTab = window.open(fileUrl, '_blank');
+        
+        if (newTab) {
+            newTab.focus();
+        } else {
+            alert('Popup blocked! Please allow popups to view the PDF.');
+        }
+    }
+});
+
+$('#basic-1').on('click', '.btn-process', function() {
+    const excId = $(this).data('id');
+    
+    // Set the hidden field value
+    $('#modal_exception_id').val(excId);
+    // Clear previous input
+    $('#modal_barcode_value').val('');
+    
+    // Show the modal
+    $('#clearExceptionModal').modal('show');
+});
+// Manual fix for Close and Cancel buttons
+$(document).on('click', '[data-dismiss="modal"], [data-bs-dismiss="modal"]', function() {
+    $('#clearExceptionModal').modal('hide');
+});
+
+// Also, ensure the backdrop (dark background) is removed when modal hides
+$('#clearExceptionModal').on('hidden.bs.modal', function () {
+    $('.modal-backdrop').remove(); 
+    $('body').removeClass('modal-open');
+});
+
+$("#clearBarcodeForm").on("submit", function(event) {
+    event.preventDefault();
+
+    const exceptionId = $('#modal_exception_id').val();
+    const barcodeValue = $('#modal_barcode_value').val();
+
+    $.ajax({
+        url: '{% url "clear_exception_barcode" %}', // You need to create this URL/View
+        type: 'POST',
+        data: JSON.stringify({
+            'exception_id': exceptionId,
+            'barcode_value': barcodeValue
+        }),
+        contentType: 'application/json',
+        headers: { 'X-CSRFToken': '{{ csrf_token }}' },
+        success: function(response) {
+            if (response.success) {
+                alert('Exception cleared successfully!');
+                $('#clearExceptionModal').modal('hide');
+                // Refresh the table data
+                $("#exceptionForm").submit(); 
+            } else {
+                alert('Error: ' + response.message);
+            }
+        },
+        error: function() {
+            alert('Failed to process request.');
+        }
+    });
+});
+</script>
+{% endblock %}

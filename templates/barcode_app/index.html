@@ -1,0 +1,231 @@
+{% extends 'include/base.html' %}
+{% load static %}
+{% block title %}Barcode App{% endblock %}
+{% block content %}
+<style>
+/* ... (Your existing CSS styles remain here) ... */
+.progress-bar-top {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 3px;
+    background-color: #e0e0e0;
+    z-index: 1000;
+}
+.progress-bar-top-inner {
+    height: 100%;
+    background-color: #4285F4;
+    width: 100%;
+    animation: indeterminate-progress 2s linear infinite;
+    transform-origin: 0% 50%;
+}
+@keyframes indeterminate-progress {
+    0% {
+        transform: scaleX(0.0) translateX(0);
+    }
+    40% {
+        transform: scaleX(0.4) translateX(0);
+    }
+    100% {
+        transform: scaleX(0.4) translateX(250%);
+    }
+}
+.hidden {
+    display: none;
+}
+</style>
+<div class="page-body">
+    
+    <div class="container-fluid">
+      <div class="row">
+        <div class="col-sm-12">
+          <div class="card">
+            <div class="card-body">
+              <div class="form theme-form">
+                <form id="uploadForm" action="{% url 'upload_pdf' %}" method="POST" enctype="multipart/form-data">
+                  {% csrf_token %}
+                <div class="row">
+                
+                  <div class="col-sm-4" id="fileUploadContainer">
+                    <div class="mb-3">
+                      <label for="pdf_files" class="form-label">Select PDF Files</label>
+                      <input 
+                          type="file" 
+                          name="pdf_files" 
+                          multiple 
+                          accept=".pdf" 
+                          {% if not upload_path %}required{% endif %} 
+                          class="form-control"
+                      >
+                      {% if upload_path %}
+                      <div class="form-text mt-2 text-primary">
+                          Server path is set to: <strong>{{ upload_path }}</strong>. If you manually select files above, the server path will be ignored.
+                      </div>
+                      {% endif %}
+                  </div>
+                  </div>
+
+                  <div class="col-sm-4">
+                    <div class="mb-3">
+                        <label>Expected File Location:</label>
+                        <input type="text" class="form-control" value="{{ upload_path|default:'(Not Assigned)' }}" data-upload-path="{{ upload_path|default:'' }}" readonly>
+                    </div>
+                  </div>
+                
+                {% if permissions.can_insert %}
+                <div class="col-sm-3">
+                  <div class="mt-4">
+                   <a class="btn btn-success me-3 add" href="#" id="processFiles">Upload/Process Files</a><a class="btn btn-danger" href="#">Cancel</a>
+                 </div>
+                </div>
+                {% endif %}
+                </div>
+                
+                <div id="status" class="mt-4 text-lg text-gray-600"></div>
+                <div class="row">
+                    <div id="topProgressBar" class="progress-bar-top hidden">
+                        <div class="progress-bar-top-inner"></div>
+                      </div>
+                </div>
+        
+              </form>
+              </div>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive custom-scrollbar">
+                    <table class="display" id="basic-1">
+                      <thead>
+                        <tr>
+                            <th>Filename</th>
+                            <th>Barcode Values</th>
+                            <th>Status</th>
+                            <th>Action</th> 
+                        </tr>
+                      </thead >
+                     <tbody id="results"></tbody>
+                    </table>
+                  </div>
+              </div>
+          </div>
+        
+        </div>
+      </div>
+    </div>
+    </div>
+    <script>
+      $(document).ready(function() {
+          // Initialize DataTable without the search button (filter)
+          const table = $('#basic-1').DataTable({
+              "searching": false, // This removes the search button/input
+              "paging": true,
+              "info": true
+          });
+    
+          $("#processFiles").on("click", function(event) {
+              event.preventDefault(); 
+              
+              const form = $("#uploadForm")[0];
+              const fileInput = $('input[name="pdf_files"]')[0];
+              const uploadPath = $('input[data-upload-path]').data('upload-path').trim();
+              const filesSelected = fileInput.files.length > 0;
+              
+              const statusDiv = $("#status");
+              const topProgressBar = $("#topProgressBar");
+              const csrfToken = $('[name=csrfmiddlewaretoken]').val();
+              
+              topProgressBar.removeClass('hidden');
+              table.clear().draw(); // Clear DataTables properly
+              statusDiv.text('').removeClass('text-danger');
+              
+              let formDataToSend = new FormData();
+              let urlToCall = form.action;
+              let isServerProcessing = false;
+    
+              if (filesSelected) {
+                  statusDiv.text(`Uploading and processing ${fileInput.files.length} selected file(s)...`);
+                  formDataToSend = new FormData(form);
+                  isServerProcessing = false;
+              } else if (uploadPath && uploadPath.length > 0) {
+                  isServerProcessing = true;
+                  statusDiv.text(`Requesting processing of folder: ${uploadPath}...`);
+                  urlToCall = '{% url "process_folder_files" %}';
+                  formDataToSend = JSON.stringify({
+                      'upload_path': uploadPath,
+                      'csrfmiddlewaretoken': csrfToken
+                  });
+              } else {
+                  topProgressBar.addClass('hidden');
+                  alert("Please select one or more PDF files to upload.");
+                  return;
+              }
+    
+              $.ajax({
+                  url: urlToCall,
+                  type: 'POST',
+                  data: formDataToSend,
+                  processData: isServerProcessing ? true : false, 
+                  contentType: isServerProcessing ? 'application/json; charset=UTF-8' : false, 
+                  headers: { 'X-CSRFToken': csrfToken },
+                  success: function(data) {
+                      topProgressBar.addClass('hidden');
+                      
+                      if (data.success === false) {
+                          statusDiv.text(`Error: ${data.message}`).addClass('text-danger');
+                          return;
+                      }
+    
+                      statusDiv.text(`Processing complete. Processed ${data.total_files_processed} file(s).`);
+                      
+                      data.results.forEach(fileSummary => {
+                          fileSummary.page_results.forEach(pageResult => {
+                              const barcodeValue = Array.isArray(pageResult.all_barcodes) && pageResult.all_barcodes.length > 0
+                                   ? pageResult.all_barcodes.join(', ')
+                                   : 'N/A';
+                              
+                              const statusText = pageResult.status;
+                              const filenameText = `${fileSummary.original_filename} (Page ${pageResult.page})`;
+    
+                              let statusClass = 'badge rounded-pill';
+                              if (statusText.includes('Success')) statusClass += ' badge-success';
+                              else if (statusText.includes('Skipped')) statusClass += ' badge-warning';
+                              else statusClass += ' badge-danger';
+                              
+                              const filenameCell = pageResult.new_file_url
+                                   ? `<a href="${pageResult.new_file_url}" target="_blank">${filenameText}</a>`
+                                   : filenameText;
+    
+                              // Add row to DataTables
+                              table.row.add([
+                                  filenameCell,
+                                  barcodeValue,
+                                  `<span class="${statusClass}">${statusText}</span>`,
+                                  `<button class="btn btn-xs btn-danger delete-row"><i class="fa fa-trash"></i> Delete</button>`
+                              ]).draw(false);
+                          });
+                      });
+                  },
+                  error: function(jqXHR) {
+                      topProgressBar.addClass('hidden');
+                      statusDiv.text('An error occurred.').addClass('text-danger');
+                  }
+              });
+          });
+    
+        // Handle Delete Button Click with Confirmation
+$('#basic-1 tbody').on('click', '.delete-row', function () {
+    // Show a confirmation popup
+    const confirmed = confirm("Are you sure you want to remove this row from the list?");
+    
+    if (confirmed) {
+        // If the user clicks "OK", remove the row from DataTables
+        table
+            .row($(this).parents('tr'))
+            .remove()
+            .draw();
+    }
+    // If the user clicks "Cancel", nothing happens
+});
+      });
+    </script>
+{% endblock %}

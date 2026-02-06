@@ -1,0 +1,120 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Riho admin is super flexible, powerful, clean &amp; modern responsive bootstrap 5 admin template with unlimited possibilities.">
+    <meta name="keywords" content="admin template, Riho admin template, dashboard template, flat admin template, responsive admin template, web app">
+    <meta name="author" content="pixelstrap">
+    <link rel="icon" href="{% static 'img/listnpad.jpg' %}" type="image/x-icon">
+    <link rel="shortcut icon" href="{% static 'img/listnpad.jpg' %}" type="image/x-icon">
+    <title>Shipping Label Login</title>
+    <!-- Google font-->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@200;300;400;500;600;700;800&amp;display=swap" rel="stylesheet">
+    <link rel="stylesheet" type="text/css" href="{% static "css/font-awesome.css" %}">
+    
+    <!-- ico-font-->
+    <link rel="stylesheet" type="text/css" href="{% static "css/vendors/icofont.css" %}">
+    <!-- Themify icon-->
+    <link rel="stylesheet" type="text/css" href="{% static "css/vendors/themify.css" %}">
+    <!-- Flag icon-->
+    <link rel="stylesheet" type="text/css" href="{% static "css/vendors/flag-icon.css" %}">
+    <!-- Feather icon-->
+    <link rel="stylesheet" type="text/css" href="{% static "css/vendors/feather-icon.css" %}">
+    <!-- Plugins css start-->
+    <!-- Plugins css Ends-->
+    <!-- Bootstrap css-->
+    <link rel="stylesheet" type="text/css" href="{% static "css/vendors/bootstrap.css" %}">
+    <!-- App css-->
+    <link rel="stylesheet" type="text/css" href="{% static "css/style.css" %}">
+    <link id="color" rel="stylesheet" href="{% static "css/color-1.css" %}" media="screen">
+    <!-- Responsive css-->
+    <link rel="stylesheet" type="text/css" href="{% static "css/responsive.css" %}">
+  </head>
+  <body>
+     <!-- login page start-->
+     <div class="container-fluid">
+      <div class="row">
+        <div class="col-xl-6"><img class="bg-img-cover " src="{% static "img/Image_For_Portal.png" %}" alt="looginpage" style="height:910px;"></div>
+        <div class="col-xl-6 p-0" style="background: #b3b1b130">    
+          <div class="login-card login-dark" style="background: none !important;">
+            <div>
+              
+              <div class="login-main"> 
+                <form class="theme-form" action="{% url 'login' %}" method="post">
+                  <h4>Sign in to account</h4>
+                  <p>Enter your email & password to login</p>
+                  {% csrf_token %}                                  
+                  {% include 'include/message.html' %}
+                  <div class="form-group">
+                    <label class="col-form-label">Email Address</label>
+                    <input class="form-control" type="email" name="username" required="" placeholder="Test@gmail.com">
+                  </div>
+                  <div class="form-group">
+                    <label class="col-form-label">Password</label>
+                    <div class="form-input position-relative">
+                      <input class="form-control" type="password" name="password"  required="" placeholder="*********">
+                      <div class="show-hide"><span class="show">                         </span></div>
+                    </div>
+                  </div>
+                  <div class="form-group mb-0">
+                   
+                    <button class="btn btn-primary btn-block w-100" style='background-color: #1b2c65 !important;
+  border-color: #1b2c65 !important;' type="submit">Sign in</button>
+                  </div>
+                  
+                  
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- latest jquery-->
+      <script src="{% static "js/jquery.min.js" %}"></script>
+      <!-- Bootstrap js-->
+      <script src="{% static "js/bootstrap/bootstrap.bundle.min.js" %}"></script>
+      <!-- feather icon js-->
+      <script src="{% static "js/icons/feather-icon/feather.min.js" %}"></script>
+      <script src="{% static "js/icons/feather-icon/feather-icon.js" %}"></script>
+      <!-- scrollbar js-->
+      <!-- Sidebar jquery-->
+      <script src="{% static "js/config.js" %}"></script>
+      <!-- Plugins JS start-->
+      <!-- calendar js-->
+      <!-- Plugins JS Ends-->
+      <!-- Theme js-->
+      <script src="{% static "js/script.js" %}"></script>
+    </div>
+      <!-- latest jquery-->
+      <script src="{% static "js/jquery.min.js" %}"></script>
+      <!-- Bootstrap js-->
+      <script src="{% static "js/bootstrap/bootstrap.bundle.min.js" %}"></script>
+      <!-- feather icon js-->
+      <script src="{% static "js/icons/feather-icon/feather.min.js" %}"></script>
+      <script src="{% static "js/icons/feather-icon/feather-icon.js" %}"></script>
+      <!-- scrollbar js-->
+      <!-- Sidebar jquery-->
+      <script src="{% static "js/config.js" %}"></script>
+      <!-- Plugins JS start-->
+      <!-- calendar js-->
+      <script src="{% static "js/sweet-alert/sweetalert.min.js" %}"></script>
+      <!-- Plugins JS Ends-->
+      <!-- Theme js-->
+      <script src="{% static "js/script.js" %}"></script>
+      <script>
+        $(document).on('click', '#error', function(e) {
+          if($('.email').val() == '' || $('.pwd').val() == ''){
+          swal(
+            "Error!", "Sorry, looks like some data are not filled, please try again !", "error"           
+          )
+          }
+        });
+      </script>
+    </div>
+  </body>
+</html>

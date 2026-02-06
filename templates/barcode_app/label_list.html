@@ -1,0 +1,94 @@
+{% extends 'include/base.html' %}
+{% load static %}
+{% block title %}Barcode App{% endblock %}
+{% block content %}
+
+<link rel="stylesheet" type="text/css" href="https://cdn.datatables.net/2.0.8/css/dataTables.dataTables.css" />
+
+<div class="page-body">
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-sm-12">
+                <div class="card">
+                   
+                    <div class="card-body">
+                        <div class="table-responsive custom-scrollbar">
+                            <table class="display" id="basic-1">
+                                <thead>
+                                    <tr>
+                                      
+                                        <th>Barcode</th>
+                                        <th>Upload Date</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="results">
+                                    {% for barcode in barcodes %}
+                                    <tr>
+                                      
+                                        <td>{{ barcode.barcode_value }}</td>                               
+                                        <td>{{ barcode.scanned_at|date:"Y-m-d H:i" }}</td>
+                                        <td><button class="btn btn-danger btn-xs delete-barcode-btn" 
+                                            data-id="{{ barcode.id }}" 
+                                            data-url="{% url 'delete_barcode' barcode.id %}">
+                                        <i class="fa fa-trash"></i> Delete
+                                    </button></td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.datatables.net/2.0.8/js/dataTables.js"></script>
+<script>
+$(document).ready(function() {
+   // 2. Click Handler using Delegation
+   $('#basic-1').on('click', '.delete-barcode-btn', function() {
+        const btn = $(this);
+        const barcodeId = btn.data('id');
+        const deleteUrl = btn.data('url'); // This gets the correct /delete-barcode/ID/ path
+        const row = btn.closest('tr');
+        
+        // Pass CSRF token directly from Django template
+        const csrfToken = "{{ csrf_token }}";
+
+        if (confirm("Are you sure you want to permanently delete this record from the database?")) {
+            
+            $.ajax({
+                url: deleteUrl, 
+                type: 'POST',
+                headers: {
+                    'X-CSRFToken': csrfToken
+                },
+                success: function(response) {
+                    if (response.success) {
+                        // 1. Show the success message
+                        alert(response.message); 
+
+                       
+
+                        location.reload();
+                    } else {
+                        alert("Error: " + response.message);
+                    }
+                },
+                error: function(xhr) {
+                    if(xhr.status === 404) {
+                        alert("Error: The delete URL was not found on the server.");
+                    } else if(xhr.status === 403) {
+                        alert("Error: Permission denied.");
+                    } else {
+                        alert("Server error. Could not delete record.");
+                    }
+                }
+            });
+        }
+    });
+});</script>
+{% endblock %}

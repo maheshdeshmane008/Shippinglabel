@@ -1,0 +1,119 @@
+{% extends 'include/base.html' %}
+{% load static %}
+{% block title %}Dashbaord{% endblock %}
+{% block content %}
+
+<div class="page-body">
+    
+  <!-- Container-fluid starts-->
+  <div class="container-fluid">
+    <div class="row size-column"> 
+      <div class="col-xxl-12 box-col-12">
+        <div class="row"> 
+          <div class="col-xl-4 col-sm-6">
+            <div class="card o-hidden small-widget">
+              <div class="card-body total-project border-b-primary border-2"><span class="f-light f-w-500 f-14">Total ShippingLable Generated</span>
+                <div class="project-details"> 
+                  <div class="project-counter"> 
+                    <h2 class="f-w-600">{{ total_labels|default:"0" }}</h2><span class="f-12 f-w-400"></span>
+                  </div>
+                  <div class="product-sub bg-primary-light">
+                  
+                  </div>
+                </div>
+           
+              </div>
+            </div>
+          </div>
+          <div class="col-xl-4 col-sm-6">
+            <div class="card o-hidden small-widget">
+              <div class="card-body total-Progress border-b-warning border-2"> <span class="f-light f-w-500 f-14">Total Exceptions</span>
+                <div class="project-details">
+                  <div class="project-counter">
+                    <h2 class="f-w-600">{{ total_exceptions|default:"0" }}</h2><span class="f-12 f-w-400"></span>
+                  </div>
+                  <div class="product-sub bg-warning-light"> 
+                   
+                  </div>
+                </div>
+              
+              </div>
+            </div>
+          </div>
+          <div class="col-xl-4 col-sm-6">
+            <div class="card o-hidden small-widget">
+              <div class="card-body total-Complete border-b-secondary border-2"><span class="f-light f-w-500 f-14">Total Employees</span>
+                <div class="project-details">
+                  <div class="project-counter">
+                    <h2 class="f-w-600">{{ total_employees|default:"0" }}</h2>
+                  </div>
+                  <div class="product-sub bg-secondary-light"> 
+                   
+                  </div>
+                </div>
+              
+              </div>
+            </div>
+          </div>
+      
+         
+         
+        
+        </div>
+      </div>
+     
+    </div>
+  </div>
+  <div id="chart-data-store" data-json='{{ chart_data_json|safe }}' style="display:none;"></div>
+
+<div id="location_chart_div" style="width: 100%; height: 500px; margin-top: 20px;"></div>
+  <!-- Container-fluid Ends-->
+    </div>
+    </div>
+    <script type="text/javascript" src={% static "js/jquery.validate.min.js" %} ></script>
+    <script type="text/javascript" src="https://www.gstatic.com/charts/loader.js"></script>
+
+    <script>
+  google.charts.load('current', {'packages':['corechart', 'bar']}); // Use corechart for better stacking control
+    google.charts.setOnLoadCallback(drawChart);
+
+    function drawChart() {
+        const dataElement = document.getElementById('chart-data-store');
+        if (!dataElement || !dataElement.dataset.json) return;
+
+        const rawData = JSON.parse(dataElement.dataset.json);
+        
+        // Define headers (Total is excluded because the stack creates the total)
+        const dataArray = [['Location', 'Printed', 'Not Yet Printed', 'Go to Print']];
+
+        rawData.forEach(item => {
+            dataArray.push([
+                item.name, 
+                item.printed || 0, 
+                item.not_printed || 0, 
+                item.go_to_print || 0
+            ]);
+        });
+
+        if (dataArray.length > 1) {
+            var data = google.visualization.arrayToDataTable(dataArray);
+
+            var options = {
+                title: 'Shipping Label Status by Location',
+                isStacked: true, // This merges all counts into ONE bar per location
+                height: 400,
+                legend: { position: 'top', maxLines: 3 },
+                bar: { groupWidth: '10%' },
+                colors: ['#34a853', '#ea4335', '#fbbc05'], // Green for Printed, Red for Not, Yellow for Go
+                vAxis: { title: 'Number of Labels' },
+                hAxis: { title: 'Locations' }
+            };
+
+            // Using ColumnChart for better "isStacked" support than the Material 'Bar' chart
+            var chart = new google.visualization.ColumnChart(document.getElementById('location_chart_div'));
+            chart.draw(data, options);
+        }
+    }
+    </script>
+    
+{% endblock %}
